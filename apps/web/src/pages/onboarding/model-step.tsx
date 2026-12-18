@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { isUnlistedCompatibleModel, modelMark } from "@rakazo/core";
+import { cliSelfHostSetupAdvice } from "@rakazo/i18n/model-provider";
 import {
   Button,
   Disclosure,
@@ -11,8 +12,9 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
+  Spinner,
 } from "@rakazo/ui-web";
-import { SparklesIcon } from "lucide-react";
+import { Check, Copy, SparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { CreditAmountSelect } from "../../components/billing/PlanControls";
 import { FoundModelPicker } from "../../components/models/FoundModelPicker";
@@ -20,6 +22,7 @@ import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
 import { ModelMarkIcon } from "../../components/models/ModelMarkIcon";
 import { SubscriptionSignInSteps } from "../../components/models/SubscriptionSignInSteps";
 import { Notice } from "../../components/Notice";
+import { useCopyText } from "../../lib/copy-text";
 import { CompatibleKeyField } from "../model-settings/compatible-key-field";
 import { ModelApiKeyAdvice } from "../model-settings/ModelApiKeyAdvice";
 import type { OnboardingModel } from "./use-onboarding-model";
@@ -61,6 +64,7 @@ export function ModelStep({
     gatewayId,
     projectId,
     region,
+    isCli,
     isOpenAiCompatible,
     modelId,
     modelItems,
@@ -278,7 +282,8 @@ export function ModelStep({
             />
           ) : null}
           {isOpenAiCompatible ? <CompatibleModelSelection model={model} /> : null}
-          {!isOpenAiCompatible && acceptsKey && modelItems.length ? (
+          {isCli ? <CliOnboardingProbe model={model} /> : null}
+          {!isCli && !isOpenAiCompatible && acceptsKey && modelItems.length ? (
             <div className="mt-6 block text-body text-foreground">
               <span className="font-medium">
                 <Trans>Model</Trans>
@@ -445,6 +450,105 @@ function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
           />
         </Disclosure>
       )}
+    </div>
+  );
+}
+
+/** Local CLI: probe the models it offers, then Continue saves that choice. No API key. */
+function CliOnboardingProbe({ model }: { model: OnboardingModel }) {
+  const { t } = useLingui();
+  const [commandCopied, copyCommand] = useCopyText();
+  const {
+    cancelOAuthAttempt,
+    cliModels,
+    cliProbeError,
+    cliProbing,
+    modelId,
+    probeCli,
+    selected,
+    setModelId,
+    setThinkingLevel,
+  } = model;
+  const signInCommand = selected?.cliSetup?.signInCommand;
+  const modelItems = cliModels.map((entry) => ({ value: entry.id, label: entry.label }));
+
+  return (
+    <div className="mt-4 space-y-4">
+      {cliProbeError ? (
+        <p className="text-body text-destructive" role="status">
+          {cliProbeError}
+        </p>
+      ) : null}
+      {cliProbeError && signInCommand ? (
+        <div className="space-y-2">
+          <p className="text-body text-muted-foreground">{cliSelfHostSetupAdvice()}</p>
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+            <code className="min-w-0 flex-1 overflow-x-auto text-body text-foreground">
+              {signInCommand}
+            </code>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t`Copy command`}
+              onClick={() => void copyCommand(signInCommand)}
+            >
+              {commandCopied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {cliProbing && cliModels.length === 0 ? (
+        <div className="flex items-center gap-2 text-body text-muted-foreground">
+          <Spinner />
+          <Trans>Checking local CLI…</Trans>
+        </div>
+      ) : null}
+      {cliModels.length > 0 ? (
+        <div className="block text-body text-foreground">
+          <span className="font-medium">
+            <Trans>Model</Trans>
+          </span>
+          <Select
+            value={modelId}
+            onValueChange={(value) => {
+              if (typeof value !== "string" || !value || value === modelId) return;
+              cancelOAuthAttempt("replaced");
+              setModelId(value);
+              setThinkingLevel(null);
+            }}
+            items={modelItems}
+          >
+            <SelectTrigger aria-label={t`Model`} className="mt-2 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {cliModels.map((entry) => (
+                  <SelectItem key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+      {cliModels.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={cliProbing}
+          onClick={() => void probeCli()}
+        >
+          {cliProbing ? <Trans>Checking…</Trans> : <Trans>Refresh models</Trans>}
+        </Button>
+      ) : !cliProbing ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => void probeCli()}>
+          <Trans>Verify</Trans>
+        </Button>
+      ) : null}
     </div>
   );
 }

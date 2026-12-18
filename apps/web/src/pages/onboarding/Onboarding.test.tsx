@@ -41,6 +41,7 @@ vi.mock("../../lib/query/rpc", () => {
           billing: "API key",
         },
       ]),
+      probeCli: vi.fn(),
       probeOpenAiCompatible: vi.fn(async () => ({
         models: Array.from({ length: 11 }, (_, index) => `found-${index}`),
       })),
@@ -187,6 +188,168 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
   ]);
   await act(async () => document.querySelector<HTMLElement>("[cmdk-item]")!.click());
   expect(document.querySelector('[aria-label="Models from server"]')?.textContent).toBe("found-10");
+});
+
+function cliCatalogEntry(provider: string, providerName: string, signInCommand: string) {
+  return {
+    provider,
+    providerName,
+    id: provider,
+    label: providerName,
+    auth: "cli",
+    placeholder: true,
+    cliSetup: { signInCommand },
+  };
+}
+
+const POPULAR_ONBOARDING_CATALOG = [
+  { provider: "openai-codex", providerName: "ChatGPT", id: "gpt", label: "GPT" },
+  {
+    provider: "anthropic",
+    providerName: "Anthropic",
+    id: "claude",
+    label: "Claude",
+    auth: "oauth",
+  },
+  { provider: "openai", providerName: "OpenAI", id: "gpt-test", label: "GPT test" },
+  { provider: "openrouter", providerName: "OpenRouter", id: "router", label: "Router" },
+  { provider: "google", providerName: "Google", id: "gemini", label: "Gemini" },
+  {
+    provider: "openai-compatible",
+    providerName: "OpenAI-compatible",
+    id: "",
+    label: "Custom",
+  },
+  cliCatalogEntry(
+    "antigravity-cli",
+    "Gemini (Antigravity CLI)",
+    'agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login',
+  ),
+  cliCatalogEntry("muse-cli", "Muse CLI", "muse-cli auth export"),
+];
+
+async function renderModelStep() {
+  const root = mountRoot();
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+  await act(async () =>
+    account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
+  );
+}
+
+function buttonByText(text: string) {
+  return [...document.querySelectorAll("button")].find((button) => button.textContent === text);
+}
+
+it("keeps the six popular provider buttons and lists personal CLIs under More providers", async () => {
+  vi.mocked(rpc.models.list).mockResolvedValueOnce(POPULAR_ONBOARDING_CATALOG as never);
+  vi.mocked(rpc.models.probeCli).mockResolvedValue({ models: [], defaultModelId: undefined });
+  await renderModelStep();
+
+  const popular = [...document.querySelectorAll(".grid button")].map(
+    (button) => button.textContent,
+  );
+  expect(popular).toEqual([
+    "ChatGPT",
+    "Anthropic",
+    "OpenAI API",
+    "Anthropic API",
+    "OpenRouter",
+    "Google",
+  ]);
+  expect(popular).not.toContain("Muse CLI");
+  expect(popular).not.toContain("Gemini (Antigravity CLI)");
+
+  await act(async () => buttonByText("More providers")!.click());
+  await act(async () => document.querySelector<HTMLElement>('[aria-label="Provider"]')!.click());
+  const options = [...document.querySelectorAll('[role="option"]')].map(
+    (option) => option.textContent,
+  );
+  expect(options).toContain("Muse CLI");
+  expect(options).toContain("Gemini (Antigravity CLI)");
+  expect(options).not.toContain("muse-cli");
+  expect(options).not.toContain("antigravity-cli");
+
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((option) => option.textContent === "Gemini (Antigravity CLI)")!
+      .click(),
+  );
+  await act(async () =>
+    vi.waitFor(() =>
+      expect(rpc.models.probeCli).toHaveBeenCalledWith(
+        { provider: "antigravity-cli" },
+        { signal: expect.any(AbortSignal) },
+      ),
+    ),
+  );
+  expect(document.querySelector('input[type="password"]')).toBeNull();
+});
+
+it("verifies a personal CLI after a probe error and continues without an API key", async () => {
+  i18n.load("en", {});
+  i18n.activate("en");
+  vi.mocked(rpc.models.list).mockResolvedValueOnce(POPULAR_ONBOARDING_CATALOG as never);
+  const probe = vi.mocked(rpc.models.probeCli);
+  probe.mockReset();
+  probe.mockRejectedValueOnce(new Error("Muse is not signed in.")).mockResolvedValueOnce({
+    models: [
+      { id: "muse-default", label: "Muse" },
+      { id: "muse-fast", label: "Muse Fast" },
+    ],
+    defaultModelId: "muse-default",
+  });
+  await renderModelStep();
+
+  await act(async () => buttonByText("More providers")!.click());
+  await act(async () => document.querySelector<HTMLElement>('[aria-label="Provider"]')!.click());
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((option) => option.textContent === "Muse CLI")!
+      .click(),
+  );
+  await act(async () => vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1)));
+
+  expect(document.body.textContent).toContain("Muse is not signed in.");
+  expect(document.body.textContent).toContain(
+    "Self-hosting setup: install the CLI on the computer running Rakazo, run this command to sign in, then select Verify.",
+  );
+  expect(document.body.textContent).toContain("muse-cli auth export");
+  expect(document.querySelector('[aria-label="Copy command"]')).not.toBeNull();
+  expect(document.querySelector('input[type="password"]')).toBeNull();
+  expect(buttonByText("Continue")?.hasAttribute("disabled")).toBe(true);
+
+  await act(async () => buttonByText("Verify")!.click());
+  await act(async () => vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2)));
+  expect(probe).toHaveBeenLastCalledWith(
+    { provider: "muse-cli" },
+    { signal: expect.any(AbortSignal) },
+  );
+  expect(document.body.textContent).toContain("Muse");
+  expect(buttonByText("Refresh models")).toBeDefined();
+  expect(document.body.textContent).not.toContain("Muse is not signed in.");
+
+  await act(async () => buttonByText("Continue")!.click());
+  expect(rpc.models.connect).toHaveBeenCalledWith(
+    expect.objectContaining({
+      provider: "muse-cli",
+      cli: true,
+      modelId: "muse-default",
+      enabledModelIds: ["muse-default", "muse-fast"],
+      label: "Muse CLI",
+      surface: "web",
+    }),
+  );
+  expect(rpc.models.connect).not.toHaveBeenCalledWith(
+    expect.objectContaining({ apiKey: expect.anything() }),
+  );
 });
 
 it("connects a model once when Continue is clicked again while the first connect runs", async () => {

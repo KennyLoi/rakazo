@@ -13,8 +13,9 @@ import {
 import type { ModelProviderAuth } from "@rakazo/core";
 import {
   connectionFormFields,
+  connectionFormModelId,
   MAIN_MODEL_PROVIDER_OPTIONS,
-  pickCatalogModelId,
+  modelConnectRequest,
   popularModelProvidersFirst,
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
@@ -99,6 +100,12 @@ export function useOnboardingModel({
     projectId,
     region,
     headerRows,
+    thinkingLevel,
+    zeroDataRetention,
+    enabledModelIds,
+    isCli,
+    cliModels,
+    cliProbing,
     isOpenAiCompatible,
     modelId,
     modelsForProvider,
@@ -128,7 +135,6 @@ export function useOnboardingModel({
   const providers = useMemo(() => {
     const seen = new Map<string, ModelCatalogEntry>();
     for (const entry of catalog) {
-      if (entry.auth === "cli") continue;
       if (!seen.has(entry.provider)) seen.set(entry.provider, entry);
     }
     return popularModelProvidersFirst(
@@ -139,7 +145,8 @@ export function useOnboardingModel({
   }, [catalog]);
 
   const subscriptionSignIn = selected?.signIn !== undefined && providerAuth !== "key";
-  const acceptsKey = selected?.auth !== "oauth" && providerAuth !== "sign-in";
+  const acceptsKey =
+    selected?.auth !== "oauth" && selected?.auth !== "cli" && providerAuth !== "sign-in";
   const signInLabel = selected?.oauthLabel ?? t`Sign in`;
   const openAiCompatibleReady = openAiCompatibleConnectReady({
     apiKey,
@@ -161,6 +168,27 @@ export function useOnboardingModel({
           label: selected?.providerName ?? provider,
           surface: analyticsSurface(),
         });
+      } else if (isCli && selected) {
+        const request = modelConnectRequest({
+          form: {
+            apiKey,
+            modelId,
+            enabledModelIds,
+            baseUrl,
+            apiProtocol,
+            headerRows,
+            thinkingLevel,
+            accountId,
+            gatewayId,
+            projectId,
+            region,
+            zeroDataRetention,
+          },
+          selected,
+          credentialId: null,
+        });
+        if (request.status !== "ready") return;
+        await client.models.connect({ ...request.input, surface: analyticsSurface() });
       } else if (apiKey) {
         await client.models.connect({
           provider,
@@ -181,13 +209,16 @@ export function useOnboardingModel({
     onFailed: (err) => setError(connectionErrorText(err, t`Could not save model`)),
     closesScreen: true,
   });
+  const cliReady = isCli && !cliProbing && cliModels.some((entry) => entry.id === modelId.trim());
   const canSaveModel = Boolean(
     selected &&
       modelId.trim() &&
       !oauthPending &&
       !connect.pending &&
-      routingReady &&
-      (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim()),
+      (isCli
+        ? cliReady
+        : routingReady &&
+          (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim())),
   );
   // Subscriptions and the common API providers first; every other provider follows by name.
   const providerOptions = useMemo(() => {
@@ -274,10 +305,7 @@ export function useOnboardingModel({
     cancelOAuthAttempt("replaced");
     setProviderAuth(auth);
     setManualModelId(false);
-    const nextModelId =
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? ""
-        : pickCatalogModelId(catalog, nextProvider);
+    const nextModelId = connectionFormModelId({ catalog, provider: nextProvider });
     openConnection(
       nextProvider,
       nextModelId,

@@ -22,6 +22,11 @@ import {
   KIMI_CODE_CLI_CREDENTIAL_SOURCE,
   KIMI_CODE_CLI_PROVIDER_ID,
 } from "../providers/agent-cli/kimi-code/provider-id.js";
+import { MUSE_SIGN_IN_COMMAND } from "../providers/agent-cli/muse/muse-agent.js";
+import {
+  MUSE_CLI_CREDENTIAL_SOURCE,
+  MUSE_CLI_PROVIDER_ID,
+} from "../providers/agent-cli/muse/provider-id.js";
 import {
   OPENCODE_CLI_CREDENTIAL_SOURCE,
   OPENCODE_CLI_PROVIDER_ID,
@@ -322,6 +327,15 @@ export const modelProviders = {
       hint: "Gemini plan (local CLI)",
       billing: "Uses your local Antigravity CLI sign-in and Google plan. Rakazo does not pay.",
       signInCommand: ANTIGRAVITY_SIGN_IN_COMMAND,
+    },
+  },
+  [MUSE_CLI_PROVIDER_ID]: {
+    hostCredentials: { source: MUSE_CLI_CREDENTIAL_SOURCE, resolvedAtRequest: true },
+    cliConnection: {
+      displayName: "Muse CLI",
+      hint: "Muse plan (local CLI)",
+      billing: "Uses your local Muse CLI sign-in and Muse plan. Rakazo does not pay.",
+      signInCommand: MUSE_SIGN_IN_COMMAND,
     },
   },
   [KIMI_CODE_CLI_PROVIDER_ID]: {

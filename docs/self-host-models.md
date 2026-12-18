@@ -353,6 +353,49 @@ Antigravity can use their computer's screen and see the images people send, as o
 counts against your Google plan, and Rakazo shows no cost for these runs. Your use is covered by
 [Google's Antigravity terms](https://antigravity.google/terms).
 
+## Muse CLI
+
+A server that only you use can run its bots through the Muse CLI (`muse-cli`), so a Muse plan works
+for chat with your bots. For each turn Rakazo starts `muse-cli acp` on the server and talks to it
+over the Agent Client Protocol. Muse's own agent answers. Rakazo keeps the conversation. Muse does
+not run Rakazo's tools, computer, or image attachments: a turn in which the CLI reports one of its
+own tools is stopped, and that stop does not move the bot to a fallback model. A Muse connection
+cannot itself be a fallback. Rakazo never reads `~/.config/muse-cli/cookies.txt` or `tokens.json`,
+and it never refreshes your Muse sign-in.
+
+What it needs:
+
+- The API and worker running directly on your own computer as the same OS user as the CLI — either
+  the desktop app's native **This computer** stack on Apple Silicon with macOS 26 or later, or a
+  source checkout. Hosted Rakazo, multi-account servers, and Docker-based stacks (including the
+  desktop app's Docker **This computer**) do not offer it.
+- `muse-cli` for that user. Install it with `uv tool install muse-cli` or `pipx install muse-cli`.
+  Rakazo looks on `PATH`, and prepends `~/.local/bin` when it starts the CLI. The desktop app's
+  native stack also includes `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+- One account on the server, as with the other CLI routes.
+
+Sign in at [muse.ai](https://muse.ai) in a browser, then export that login as the user that runs
+Rakazo:
+
+```sh
+muse-cli auth export
+```
+
+Once that succeeds, open **Settings → Models**, choose **Add provider → Muse CLI**, pick a model
+from the list the CLI offers, and choose **Connect**. Rakazo verifies the CLI and lists its models
+without sending a prompt.
+
+For a source-checkout deployment default, you can also configure it in `.env`:
+
+```env
+PI_DEFAULT_PROVIDER=muse-cli
+PI_DEFAULT_CREDENTIALS=host
+PI_DEFAULT_MODEL=<a model the CLI offers, such as muse-default>
+```
+
+If the model id is not one the CLI offers, the run's error lists the ones it does. Usage counts
+against your Muse plan, and Rakazo shows no cost for these runs.
+
 ## Kimi Code CLI
 
 A server that only you use can run its bots through Moonshot AI's official Kimi Code CLI (`kimi`),

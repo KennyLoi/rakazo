@@ -55,6 +55,12 @@ Check the exact plan before connecting or buying it:
   [Antigravity CLI](./self-host-models.md#antigravity-cli) in **Settings → Models → Add provider →
   Gemini (Antigravity CLI)**, or as the deployment model. It is not offered on hosted Rakazo,
   multi-account servers, or Docker-based stacks.
+- **Muse:** On a personal local desktop install (macOS **This computer** running natively on
+  Apple Silicon with macOS 26 or later) or a personal source checkout, a Muse plan can run your
+  bots through the [Muse CLI](./self-host-models.md#muse-cli) in **Settings → Models → Add provider →
+  Muse CLI**. Sign in at [muse.ai](https://muse.ai), then run `muse-cli auth export`. Bots on Muse
+  are chat-only: Muse does not run Rakazo's tools, and a Muse connection cannot be a fallback
+  model. It is not offered on hosted Rakazo, multi-account servers, or Docker-based stacks.
 - **Kimi:** Code membership and Moonshot's general API have different keys, endpoints, and billing.
   Check the [Kimi account documentation](https://www.kimi.ai/help/kimi-code/faq) for your plan. If you run
   Rakazo from a source checkout for yourself, a Kimi Code membership can run your bots through the

@@ -144,6 +144,34 @@ PI_DEFAULT_MODEL=<a model the CLI offers>
 
 如果模型 ID 不是 CLI 提供的模型，运行错误会列出它提供的模型。Antigravity 上的机器人可以使用其计算机屏幕并查看用户发送的图片，与 OpenCode 相同。用量计入你的 Google 套餐，Rakazo 不显示这些运行的费用。你的使用受 [Google 的 Antigravity 条款](https://antigravity.google/terms)约束。
 
+## Muse CLI
+
+只有你自己使用的服务器可以通过 Muse CLI（`muse-cli`）让机器人用你的 Muse 套餐聊天。每个回合，Rakazo 都会在服务器上启动 `muse-cli acp`，并通过 Agent Client Protocol 与它通信。由 Muse 自己的代理回答，Rakazo 保留对话。Muse 不运行 Rakazo 的工具、计算机或图片附件：CLI 报告自己的工具时，该回合会被停止，并且不会改用备用模型。Muse 连接本身也不能作为备用模型。Rakazo 从不读取 `~/.config/muse-cli/cookies.txt` 或 `tokens.json`，也从不刷新你的 Muse 登录。
+
+需要：
+
+- API 和 worker 在你自己的计算机上直接运行，并与 CLI 使用同一个操作系统用户。可以是桌面应用在 Apple 芯片、macOS 26 或更高版本上的原生 **This computer**，也可以是源码检出。托管的 Rakazo、多账号服务器，以及基于 Docker 的安装（包括桌面应用的 Docker **This computer**）不提供它。
+- 该用户已安装 `muse-cli`（`uv tool install muse-cli` 或 `pipx install muse-cli`）。Rakazo 在 `PATH` 中查找，并在启动时把 `~/.local/bin` 加到路径前面。桌面应用的原生栈还会包含 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。
+- 服务器上只有一个账号，与其他 CLI 方式相同。
+
+在浏览器中登录 [muse.ai](https://muse.ai)，然后以运行 Rakazo 的用户身份导出登录：
+
+```sh
+muse-cli auth export
+```
+
+成功后，打开 **Settings → Models**，选择 **Add provider → Muse CLI**，从 CLI 提供的列表中选择模型，然后选择 **Connect**。Rakazo 会验证 CLI 并列出模型，期间不发送提示词。
+
+源码检出也可以在 `.env` 中把它设为部署默认模型：
+
+```env
+PI_DEFAULT_PROVIDER=muse-cli
+PI_DEFAULT_CREDENTIALS=host
+PI_DEFAULT_MODEL=<CLI 提供的模型，例如 muse-default>
+```
+
+如果模型 ID 不是 CLI 提供的模型，运行错误会列出它提供的模型。用量计入你的 Muse 套餐，Rakazo 不显示这些运行的费用。
+
 ## Ollama Cloud
 
 在 **Settings → Models** 中选择 **Ollama Cloud**，粘贴来自 ollama.com 的 API 密钥，然后从加载出的列表中选择模型。这使用 OpenAI 兼容连接，无需配置环境变量；即使 `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` 也仍然可用。`RAKAZO_MODEL_PROVIDER_ALLOWLIST` 不含 `ollama-cloud` 时会移除该预设，在 `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` 下还会移除其主机豁免；见[限制模型提供商](#限制模型提供商)。

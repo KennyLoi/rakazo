@@ -147,6 +147,34 @@ PI_DEFAULT_MODEL=<a model the CLI offers>
 
 ถ้า model id ไม่ใช่โมเดลที่ CLI มีให้ error ของ run จะแสดงรายการที่มี bot บน Antigravity ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ เหมือนบน OpenCode การใช้งานนับรวมในแผน Google ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้งานของคุณอยู่ภายใต้ [ข้อกำหนดของ Antigravity จาก Google](https://antigravity.google/terms)
 
+## Muse CLI
+
+เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถให้ bot แชทผ่าน Muse CLI (`muse-cli`) ด้วยแผน Muse ของคุณได้ ในแต่ละ turn Rakazo จะเริ่ม `muse-cli acp` บนเซิร์ฟเวอร์และคุยกับมันผ่าน Agent Client Protocol เอเจนต์ของ Muse เป็นผู้ตอบ และ Rakazo เก็บการสนทนา Muse ไม่รันเครื่องมือ computer หรือภาพแนบของ Rakazo: turn ที่ CLI รายงานเครื่องมือของตัวเองจะถูกหยุด และการหยุดนั้นไม่ย้าย bot ไปโมเดลสำรอง การเชื่อมต่อ Muse เองก็เป็นโมเดลสำรองไม่ได้ Rakazo ไม่อ่าน `~/.config/muse-cli/cookies.txt` หรือ `tokens.json` และไม่ refresh การ sign-in ของ Muse
+
+สิ่งที่ต้องมี:
+
+- API และ worker รันบนคอมพิวเตอร์ของคุณเอง ในนามผู้ใช้ OS คนเดียวกับ CLI คือสแตก **This computer** แบบ native ของแอปเดสก์ท็อปบน Apple Silicon ที่เป็น macOS 26 ขึ้นไป หรือ source checkout Rakazo ที่โฮสต์ เซิร์ฟเวอร์หลายบัญชี และสแตกที่ใช้ Docker (รวม **This computer** แบบ Docker ของแอปเดสก์ท็อป) ไม่มีตัวเลือกนี้
+- ติดตั้ง `muse-cli` ให้ผู้ใช้นั้น (`uv tool install muse-cli` หรือ `pipx install muse-cli`) Rakazo มองหาบน `PATH` และเติม `~/.local/bin` ไว้ข้างหน้าตอนเริ่ม CLI สแตก native ของแอปเดสก์ท็อปยังมี `~/.local/bin`, `/opt/homebrew/bin` และ `/usr/local/bin`
+- มีบัญชีเดียวบนเซิร์ฟเวอร์ เหมือนเส้นทาง CLI อื่น
+
+เข้าสู่ระบบที่ [muse.ai](https://muse.ai) ในเบราว์เซอร์ แล้วส่งออกการเข้าสู่ระบบด้วยผู้ใช้ที่รัน Rakazo:
+
+```sh
+muse-cli auth export
+```
+
+เมื่อสำเร็จแล้ว เปิด **ตั้งค่า (Settings) → Models** เลือก **Add provider → Muse CLI** เลือกโมเดลจากรายการที่ CLI มี แล้วเลือก **Connect** Rakazo ตรวจ CLI และแสดงรายการโมเดลโดยไม่ส่งพรอมต์
+
+สำหรับค่าเริ่มต้นของ deployment จาก source checkout ตั้งใน `.env` ได้:
+
+```env
+PI_DEFAULT_PROVIDER=muse-cli
+PI_DEFAULT_CREDENTIALS=host
+PI_DEFAULT_MODEL=<โมเดลที่ CLI มี เช่น muse-default>
+```
+
+ถ้า model id ไม่ใช่โมเดลที่ CLI มีให้ error ของ run จะแสดงรายการที่มี การใช้งานนับรวมในแผน Muse ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้
+
 ## Ollama Cloud
 
 ใน **ตั้งค่า (Settings) → Models** เลือก **Ollama Cloud** วาง API key จาก ollama.com แล้วเลือกโมเดลจากรายการที่โหลดมา วิธีนี้ใช้การเชื่อมต่อแบบ OpenAI-compatible โดยไม่ต้องตั้งค่าสภาพแวดล้อม และยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ถ้า `RAKAZO_MODEL_PROVIDER_ALLOWLIST` ไม่มี `ollama-cloud` preset นี้จะหายไป และเมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ข้อยกเว้นของ host ก็หายไปด้วย ดู[จำกัดผู้ให้บริการโมเดล](#จำกัดผู้ให้บริการโมเดล)

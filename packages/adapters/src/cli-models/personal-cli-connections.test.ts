@@ -11,6 +11,7 @@ import {
 } from "../models/model-secret.js";
 import { validateModelAuthAvailability } from "../models/model-selection.js";
 import { ANTIGRAVITY_CLI_PROVIDER_ID } from "../providers/agent-cli/antigravity/provider-id.js";
+import { MUSE_CLI_PROVIDER_ID } from "../providers/agent-cli/muse/provider-id.js";
 import { PERSONAL_CLI_BILLING_REFUSAL, PERSONAL_CLI_SHARED_REFUSAL } from "./personal-access.js";
 import {
   connectablePersonalCli,
@@ -33,7 +34,7 @@ afterEach(() => {
 });
 
 describe("personalCliCatalogEntries", () => {
-  it("offers Gemini (Antigravity CLI) on an eligible personal local install", async () => {
+  it("offers Gemini (Antigravity CLI) and Muse CLI on an eligible personal local install", async () => {
     const entries = await personalCliCatalogEntries({
       prisma: fakePrisma(1),
       billingEnabled: false,
@@ -51,7 +52,26 @@ describe("personalCliCatalogEntries", () => {
           signInCommand: 'agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login',
         },
       }),
+      expect.objectContaining({
+        provider: MUSE_CLI_PROVIDER_ID,
+        providerName: "Muse CLI",
+        auth: "cli",
+        subscription: true,
+        placeholder: true,
+        images: false,
+        cliSetup: { signInCommand: "muse-cli auth export" },
+      }),
     ]);
+  });
+
+  it("keeps Muse CLI when the allowlist names it in any case", async () => {
+    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "Muse-CLI");
+    const entries = await personalCliCatalogEntries({
+      prisma: fakePrisma(1),
+      billingEnabled: false,
+      hostEligible: () => true,
+    });
+    expect(entries.map((entry) => entry.provider)).toEqual([MUSE_CLI_PROVIDER_ID]);
   });
 
   it("stays unavailable on hosted Rakazo, multi-user servers, Docker containers, or when excluded by allowlist", async () => {

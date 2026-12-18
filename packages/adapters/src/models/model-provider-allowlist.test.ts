@@ -37,9 +37,10 @@ describe("model provider allowlist", () => {
   });
 
   it("folds and canonicalizes entries, so a renamed or capitalized id still matches", () => {
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "OpenRouter , azure-openai-responses";
+    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "OpenRouter , azure-openai-responses, Muse-CLI";
     expect(modelProviderAllowed(modelProviderAllowlist(), "openrouter")).toBe(true);
     expect(modelProviderAllowed(modelProviderAllowlist(), "azure")).toBe(true);
+    expect(modelProviderAllowed(modelProviderAllowlist(), "muse-cli")).toBe(true);
     expect(modelProviderAllowed(modelProviderAllowlist(), "anthropic")).toBe(false);
   });
 });
